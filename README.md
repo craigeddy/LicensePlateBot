@@ -1,11 +1,16 @@
 # License Plate Bot 🚗
 
-A Telegram bot for playing the license plate game on road trips. Track which US states you've spotted, start fresh for each trip, and play together in a shared Telegram chat. Supports two game modes: collaborative and race.
+A Telegram bot for playing the license plate game on road trips. Track which US states you've spotted, start fresh for each trip, and play together in a shared Telegram chat. Supports three game modes: collaborative, cooperative, and race.
 
 ## Game Modes
 
 ### Collaborative (default)
 All players in the chat share one list of seen states and work together to collect all 51 plates (50 states + DC). The group wins when the target is reached.
+
+### Cooperative Mode 🤝
+Plays like collaborative mode — one shared list and one shared goal — but without player rankings. `/status` and the completion celebration show group progress only, and `/history` shows "Co-op" instead of an MVP. Individual `/saw` replies still say who spotted the plate.
+
+Start one with `/newcoop [name]`.
 
 ### Race Mode 🏁
 Each player builds their own independent collection of all 51 plates. The first player to finish wins, with 2nd and 3rd place announcements as others complete their sets. Races can span weeks — the bot tracks progress across sessions so there's no pressure to finish in one sitting.
@@ -20,6 +25,7 @@ Start a race with `/newrace [name]`. Before the first plate is logged by anyone,
 - `/missing` — shows which states you still need (collaborative: shared list; race: your personal list)
 - `/undo` — removes your last logged state; in race mode, also removes you from the finisher ledger if you had finished
 - `/newtrip [name]` — start a fresh collaborative trip; if no name is given, the bot asks for one (default: `Road Trip MM/DD/YYYY`)
+- `/newcoop [name]` — start a cooperative trip (shared list, no player rankings); if no name is given, the bot asks for one (default: `Co-op Trip MM/DD/YYYY`)
 - `/newrace [name]` — start a race; if no name is given, the bot asks for one (default: `Race MM/DD/YYYY`)
 - `/history` — view results from all previous trips as a table; race trips show the winner and finisher count
 - **Admin broadcast** — send a plain-text message to all active game chats, or to a specific chat, via an HTTP trigger or the `/broadcast` Telegram command (admin-only)
@@ -290,6 +296,7 @@ To find your Telegram user ID, message [@userinfobot](https://t.me/userinfobot).
 | `/missing` | List states not yet found; in race mode shows your personal missing states | `/missing` |
 | `/undo` | Remove your last logged state; in race mode removes you from the finisher ledger if you had finished | `/undo` |
 | `/newtrip [name]` | Start a fresh collaborative trip; if no name is given, the bot asks for one (default: `Road Trip MM/DD/YYYY`); current trip is saved to history if any states were logged | `/newtrip Colorado 2026` |
+| `/newcoop [name]` | Start a cooperative trip: one shared list with no leaderboard or MVP; if no name is given, the bot asks for one (default: `Co-op Trip MM/DD/YYYY`) | `/newcoop Family Vacation` |
 | `/newrace [name]` | Start a race where each player collects all 51 plates independently — first to finish wins; skips can be set before your first plate | `/newrace Summer 2026` |
 | `/history` | Show results from all previous trips in this chat; race trips show the winner and finisher count | `/history` |
 | `/help` | Show command reference | `/help` |

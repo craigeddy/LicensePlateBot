@@ -38,7 +38,7 @@ public class TripStateService
         await _tableClient.UpsertEntityAsync(state, TableUpdateMode.Replace);
     }
 
-    public async Task ResetAsync(long chatId, string tripName, bool raceMode = false)
+    public async Task ResetAsync(long chatId, string tripName, bool raceMode = false, bool coopMode = false)
     {
         // Archive current trip if it has any states logged or any states skipped
         try
@@ -58,6 +58,7 @@ public class TripStateService
                     SkippedStatesJson = existing.SkippedStatesJson,
                     StartedAt = existing.StartedAt,
                     EndedAt = DateTimeOffset.UtcNow,
+                    CoopMode = existing.CoopMode,
                     RaceMode = existing.RaceMode,
                     FinishersJson = existing.FinishersJson,
                     RaceSkipsJson = existing.RaceSkipsJson,
@@ -73,6 +74,7 @@ public class TripStateService
             TripName = tripName,
             SeenStatesJson = "[]",
             StartedAt = DateTimeOffset.UtcNow,
+            CoopMode = coopMode,
             RaceMode = raceMode,
         };
         await _tableClient.UpsertEntityAsync(state, TableUpdateMode.Replace);
