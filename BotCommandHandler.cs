@@ -51,6 +51,7 @@ public class BotCommandHandler
         new() { Command = "missing",  Description = "See which states are still needed" },
         new() { Command = "undo",     Description = "Remove the last logged state" },
         new() { Command = "newtrip",  Description = "Start a fresh collaborative trip" },
+        new() { Command = "newcoop",  Description = "Start a cooperative trip — shared list, no player rankings" },
         new() { Command = "newrace",  Description = "Start a race — each player collects all 51 states independently" },
         new() { Command = "history",  Description = "View results from previous trips" },
         new() { Command = "help",     Description = "Show available commands" },
@@ -93,6 +94,7 @@ public class BotCommandHandler
             reply = command switch
             {
                 "/newtrip" or "/start" => await HandleNewTrip(chatId, args),
+                "/newcoop"             => await HandleNewCoop(chatId, args),
                 "/newrace"             => await HandleNewRace(chatId, args),
                 "/saw"                 => await HandleSaw(chatId, args, message.From),
                 "/skip"                => await HandleSkip(chatId, args, message.From),
@@ -127,6 +129,13 @@ public class BotCommandHandler
                 state.PendingCommand = null;
                 await _stateService.SaveAsync(state);
                 reply = await HandleNewTrip(chatId, parts, pendingDefault);
+            }
+            else if (state.PendingCommand is { } pcCoop && pcCoop.StartsWith("newcoop:", StringComparison.Ordinal))
+            {
+                var pendingDefault = pcCoop["newcoop:".Length..];
+                state.PendingCommand = null;
+                await _stateService.SaveAsync(state);
+                reply = await HandleNewCoop(chatId, parts, pendingDefault);
             }
             else if (state.PendingCommand is { } pc2 && pc2.StartsWith("newrace:", StringComparison.Ordinal))
             {
@@ -165,6 +174,30 @@ public class BotCommandHandler
             : string.Join(" ", args);
         await _stateService.ResetAsync(chatId, tripName);
         return $"🚗 <b>New trip started: {System.Net.WebUtility.HtmlEncode(tripName)}</b>\n\nReady to collect all 51 plates! Use /saw CA to log a plate.";
+    }
+
+    private async Task<string?> HandleNewCoop(long chatId, string[] args, string? pendingDefault = null)
+    {
+        if (args.Length == 0)
+        {
+            var defaultName = $"Co-op Trip {DateTime.UtcNow.ToString("MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture)}";
+            var pending = await _stateService.GetOrCreateAsync(chatId);
+            pending.PendingCommand = $"newcoop:{defaultName}";
+            await _stateService.SaveAsync(pending);
+            await _bot.SendMessage(chatId,
+                $"What would you like to name this co-op trip? Reply with a name, or send <b>skip</b> to use \"{defaultName}\".",
+                parseMode: ParseMode.Html,
+                replyMarkup: new ForceReplyMarkup());
+            return null;
+        }
+
+        var tripName = string.Join(" ", args).Equals("skip", StringComparison.OrdinalIgnoreCase)
+            ? (pendingDefault ?? $"Co-op Trip {DateTime.UtcNow.ToString("MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture)}")
+            : string.Join(" ", args);
+        await _stateService.ResetAsync(chatId, tripName, coopMode: true);
+        return $"🤝 <b>Co-op trip started: {System.Net.WebUtility.HtmlEncode(tripName)}</b>\n\n" +
+               "Work together to collect all 51 plates — one shared list, no player rankings.\n\n" +
+               "Use /saw CA to log a plate.";
     }
 
     private async Task<string?> HandleNewRace(long chatId, string[] args, string? pendingDefault = null)
@@ -464,7 +497,7 @@ public class BotCommandHandler
             $"<li>🏁 Final score: <b>{target} / {target} plates</b></li>" +
             "</ul>";
 
-        if (leaderboard.Count > 0)
+        if (!state.CoopMode && leaderboard.Count > 0)
         {
             html += "<h3>🏆 Final Leaderboard</h3><table>" +
                     "<tr><th>#</th><th>Player</th><th>States</th></tr>" +
@@ -590,7 +623,8 @@ public class BotCommandHandler
             var bar = BuildProgressBar(sightings.Count, target);
 
             var startedAt = state.StartedAt.ToString("MMM d, yyyy 'at' h:mm tt UTC");
-            var html = $"<h2>🗺 {System.Net.WebUtility.HtmlEncode(state.TripName)}</h2>" +
+            var modeSuffix = state.CoopMode ? " — Co-op Mode" : "";
+            var html = $"<h2>🗺 {System.Net.WebUtility.HtmlEncode(state.TripName)}{modeSuffix}</h2>" +
                        $"<p>Started: {startedAt}</p>" +
                        $"<p>{bar} {sightings.Count}/{target}</p>" +
                        $"<p><b>Found:</b> {stateList}</p>";
@@ -610,7 +644,7 @@ public class BotCommandHandler
                 })
                 .ToList();
 
-            if (leaderboard.Count > 0)
+            if (!state.CoopMode && leaderboard.Count > 0)
             {
                 html += "<h3>Leaderboard</h3><table><tr><th>#</th><th>Player</th><th>States</th></tr>" +
                         string.Join("", leaderboard.Select((entry, i) => $"<tr><td>{i + 1}</td><td>{entry.Name}</td><td>{entry.Count}</td></tr>")) +
@@ -755,7 +789,7 @@ public class BotCommandHandler
                     .OrderByDescending(g => g.Count())
                     .Select(g => g.Select(s => s.UserName).FirstOrDefault(userName => !string.IsNullOrEmpty(userName)) ?? "Unknown")
                     .FirstOrDefault();
-                mvpCell = topSpotter is not null ? $"🏆 {System.Net.WebUtility.HtmlEncode(topSpotter)}" : "—";
+                mvpCell = t.CoopMode ? "🤝 Co-op" : topSpotter is not null ? $"🏆 {System.Net.WebUtility.HtmlEncode(topSpotter)}" : "—";
                 skippedCell = skipped.Count > 0 ? string.Join(", ", skipped.OrderBy(s => s)) : "—";
             }
 
@@ -780,6 +814,7 @@ public class BotCommandHandler
                    "<li><code>/missing</code> — see what's left</li>" +
                    "<li><code>/undo</code> — remove the last logged state</li>" +
                    "<li><code>/newtrip [name]</code> — start a fresh collaborative trip</li>" +
+                   "<li><code>/newcoop [name]</code> — start a cooperative trip: one shared list, no player rankings</li>" +
                    "<li><code>/newrace [name]</code> — start a race where each player collects all 51 states independently; first to finish wins!</li>" +
                    "<li><code>/history</code> — view results from previous trips</li>" +
                    "<li><code>/help</code> — show this message</li>" +

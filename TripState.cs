@@ -22,6 +22,9 @@ public class TripState : ITableEntity
     public DateTimeOffset? EndedAt { get; set; }  // set when trip is archived
     public string SkippedStatesJson { get; set; } = "[]";  // JSON array of skipped state abbreviations (collaborative mode)
 
+    // Cooperative mode: same shared list as collaborative, but no per-player rankings are shown
+    public bool CoopMode { get; set; } = false;
+
     // Race mode fields
     public bool RaceMode { get; set; } = false;
     public string FinishersJson { get; set; } = "[]";    // JSON array of RaceFinisher records
